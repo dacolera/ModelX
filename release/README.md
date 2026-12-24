@@ -48,6 +48,20 @@ A console on that channel finds the update the next time it checks, which it
 does at each start unless that is turned off, and says so with a notice in
 the frontend. Installing is always a choice made on the System page.
 
+## Jailbreak extras
+
+Every channel release also carries two files for setting a console up by hand,
+uploaded by `release-ps5.sh` and left out of the manifest on purpose, so the
+updater never installs them into the title:
+
+- `PS5SXHelper.elf`, the PS5SX2 Helper that elevates the title to root for the
+  Model 3 JIT. It lives at `ps5/helper/` and is pinned by sha256; the release
+  stops if it is missing or does not match. See `ps5/helper/README.md`.
+- `whitelist.txt`, already holding the title id `PPSA99640`, from
+  `ps5/whitelist.txt`.
+
+"Root on the PS5" in the top `README.md` tells a user what to do with them.
+
 ## What a build is called
 
 A build is named by `git describe`: `v1.2.2-37-ga38573842b63` is the release

@@ -120,6 +120,21 @@ dist=$build/dist/PPSA99640
 # --- lay the channel out and sign it ----------------------------------------
 out=$tree/build-ps5-release/channel
 "$tree/release/publish-channel.sh" "$channel" ps5 "$dist" "$out" "$notes"
+
+# Jailbreak setup files shipped beside the title for a person to install by
+# hand. They are deliberately left out of the manifest, so the self-updater
+# never writes them into the title: the PS5SX2 Helper that elevates the title
+# to root for the Model 3 JIT (see "Root on the PS5" in the top README), and a
+# whitelist already naming the title. The helper is pinned by content; a wrong
+# or missing file stops the release here. See ps5/helper/README.md.
+helper=$tree/ps5/helper/PS5SXHelper.elf
+helper_sha=fc14c48b6b91da83f817e21afdef8e00d2a59c588de57b3f6d12d2015acc0654
+[[ -f $helper ]] || { echo "missing $helper (see ps5/helper/README.md)" >&2; exit 1; }
+[[ $(sha256sum "$helper" | cut -d' ' -f1) == "$helper_sha" ]] ||
+    { echo "$helper does not match the pinned sha256" >&2; exit 1; }
+cp "$helper" "$out/PS5SXHelper.elf"
+cp "$tree/ps5/whitelist.txt" "$out/whitelist.txt"
+
 if [[ ${KEISHO_RELEASE_UPLOAD:-1} != 1 ]]; then
     say "not uploaded (KEISHO_RELEASE_UPLOAD=0): the channel is in $out"
     exit 0
@@ -141,13 +156,18 @@ present=$(gh release view "$tag" -R "$repo" --json assets --jq '.assets[].name')
 upload=()
 for file in "$out"/*; do
     name=$(basename "$file")
-    [[ $name == "$manifest" || $name == "$manifest.sig" ]] && continue
+    # The manifest goes last, and the two fixed-name jailbreak extras are
+    # clobbered on their own below (they are not named by content).
+    case $name in "$manifest" | "$manifest.sig" | PS5SXHelper.elf | whitelist.txt) continue ;; esac
     grep -qxF "$name" <<< "$present" || upload+=("$file")
 done
 say "uploading ${#upload[@]} new file(s)"
 if ((${#upload[@]} > 0)); then
     gh release upload "$tag" -R "$repo" "${upload[@]}"
 fi
+# The jailbreak extras keep fixed names, so clobber them: a changed whitelist
+# then replaces the old asset instead of being skipped as already present.
+gh release upload "$tag" -R "$repo" --clobber "$out/PS5SXHelper.elf" "$out/whitelist.txt"
 # The manifest and its signature go last and together: until they land, a
 # console still reads the previous manifest, whose files are all still there.
 gh release upload "$tag" -R "$repo" --clobber "$out/$manifest.sig" "$out/$manifest"

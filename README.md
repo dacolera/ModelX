@@ -51,6 +51,36 @@ System > Updates:
 
 `release/README.md` describes the channels and how a release is made.
 
+## Root on the PS5 (the Model 3 JIT)
+
+Model 1 and Model 2 run interpreted and need nothing special. Model 3's
+PowerPC runs through a recompiling JIT, and that JIT needs executable memory,
+which on the PS5 means the title has to run as **root** (uid 0):
+`sceKernelJitCreateSharedMemory` fails otherwise. Without root, Model 3 falls
+back to the interpreter, which is slower but still plays, with no crash.
+
+At startup the title asks the jailbreak for root by writing the request
+markers the resident helpers watch (Lapy, etaHEN, OnionHEN, the PS5SX2
+Helper), then the command ports last. One of those helpers has to be resident
+and watching before the title starts, so the console needs it loaded first.
+`/data/keisho/keisho.log` confirms it: `uid after elevation attempts: 0` is
+root, and the `no JIT authid` note is gone.
+
+The simplest way to be root on a cold boot, with no app to open first, is the
+**PS5SX2 Helper** (`PS5SXHelper.elf`, based on OnionHEN). Put it in your
+payload autoload, beside kstuff and the Prospero manager, and it loads at boot;
+the title is then root the first time it opens. The title id `PPSA99640` has to
+be in the helper's `/data/whitelist.txt`.
+
+Each channel release carries both files ready to use: `PS5SXHelper.elf` and a
+`whitelist.txt` that already holds `PPSA99640`. Drop the ELF in the autoload
+and the whitelist at `/data/whitelist.txt`. `ps5/README.md` has the full build
+and install steps.
+
+The PS5SX2 Helper is third-party software, redistributed here under its GPLv3
+licence. Thanks to its author and to the OnionHEN
+(https://github.com/aydencharles/onionHEN) and etaHEN projects it builds on.
+
 ## Building
 
 The Linux edition builds with CMake 3.24 or later and a C++20 compiler:
