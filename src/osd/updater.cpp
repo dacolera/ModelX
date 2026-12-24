@@ -16,6 +16,7 @@
 //
 #include "osd/updater.h"
 
+#include "core/brand.h"
 #include "core/json.h"
 #include "core/log.h"
 #include "osd/http.h"
@@ -344,7 +345,7 @@ void Updater::run_check()
     std::vector<u8> signature;
     if (!from_hex(signature_hex, &signature) ||
         !verify_signature(manifest, signature, m_settings.public_key)) {
-        fail("the release is not signed with Keisho's key; nothing was installed");
+        fail("the release is not signed with " SM2_BRAND "'s key; nothing was installed");
         return;
     }
 
@@ -357,7 +358,7 @@ void Updater::run_check()
     // for: one copied to another channel's place is refused.
     if (root["format"].u64_or(0) != 1 || root["channel"].string_or() != m_settings.channel ||
         root["platform"].string_or() != m_settings.platform) {
-        fail("the release manifest is for another channel, system or version of Keisho");
+        fail("the release manifest is for another channel, system or version of " SM2_BRAND "");
         return;
     }
 
@@ -399,7 +400,7 @@ void Updater::run_check()
         // A file needs no asset of its own when the archive holds it.
         const bool asset_ok = file.asset.empty() ? !archive.asset.empty() : safe_asset(file.asset);
         if (!safe_path(file.path) || !asset_ok || file.sha512.size() != 128) {
-            fail("the release manifest names a file Keisho will not install: " + file.path);
+            fail("the release manifest names a file " SM2_BRAND " will not install: " + file.path);
             return;
         }
         if (file.path == m_settings.executable) {

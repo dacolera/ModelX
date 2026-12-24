@@ -33,6 +33,7 @@ with its copyright notices intact. Its corresponding source is that of those
 projects:
 
 - OnionHEN: https://github.com/aydencharles/onionHEN
+ fix/ps5sx2-source-url
 - PS5SX2: https://github.com/Swordpdf/PS5SX2
 
 Credit for the helper belongs to its authors and to the OnionHEN and etaHEN
