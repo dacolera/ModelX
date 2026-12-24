@@ -33,8 +33,8 @@ with its copyright notices intact. Its corresponding source is that of those
 projects:
 
 - OnionHEN: https://github.com/aydencharles/onionHEN
-- PS5SX2: the project's own repository and releases (the release this binary
-  shipped in).
+ fix/ps5sx2-source-url
+- PS5SX2: https://github.com/Swordpdf/PS5SX2
 
 Credit for the helper belongs to its authors and to the OnionHEN and etaHEN
 projects. Keisho claims no authorship of it.
