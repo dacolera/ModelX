@@ -163,24 +163,30 @@ if ! gh release view "$tag" -R "$repo" > /dev/null 2>&1; then
         --notes "The rolling release Keisho's updater reads for the $channel channel. Its files are replaced at each release; install Keisho from a versioned release and let it update itself from here."
 fi
 
-# The archive is named by its build, and a loose file by its content, so one
-# already there is the same file.
+# A loose file is named by its content, so one already uploaded is the same
+# file and is skipped. The archive is named by its build, but the build is not
+# bit-for-bit reproducible, so the same build run twice yields a different zip
+# under the same name; it is clobbered below instead of skipped by name, or a
+# console would check a fresh manifest against the stale archive and refuse.
+archive=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["archive"]["asset"])' "$out/$manifest")
 present=$(gh release view "$tag" -R "$repo" --json assets --jq '.assets[].name')
 upload=()
 for file in "$out"/*; do
     name=$(basename "$file")
-    # The manifest goes last, and the two fixed-name jailbreak extras are
-    # clobbered on their own below (they are not named by content).
-    case $name in "$manifest" | "$manifest.sig" | PS5SXHelper.elf | whitelist.txt) continue ;; esac
+    # The manifest, the archive, and the two fixed-name jailbreak extras are
+    # clobbered on their own below, not skipped by name.
+    case $name in "$manifest" | "$manifest.sig" | "$archive" | PS5SXHelper.elf | whitelist.txt) continue ;; esac
     grep -qxF "$name" <<< "$present" || upload+=("$file")
 done
 say "uploading ${#upload[@]} new file(s)"
 if ((${#upload[@]} > 0)); then
     gh release upload "$tag" -R "$repo" "${upload[@]}"
 fi
-# The jailbreak extras keep fixed names, so clobber them: a changed whitelist
-# then replaces the old asset instead of being skipped as already present.
-gh release upload "$tag" -R "$repo" --clobber "$out/PS5SXHelper.elf" "$out/whitelist.txt"
+# The archive and the jailbreak extras keep build- or fixed names, so clobber
+# them: a re-run's fresh archive, or a changed whitelist, replaces the old
+# asset instead of being skipped as already present. The archive lands before
+# the manifest that names it.
+gh release upload "$tag" -R "$repo" --clobber "$out/$archive" "$out/PS5SXHelper.elf" "$out/whitelist.txt"
 # The manifest and its signature go last and together: until they land, a
 # console still reads the previous manifest, whose files are all still there.
 gh release upload "$tag" -R "$repo" --clobber "$out/$manifest.sig" "$out/$manifest"
