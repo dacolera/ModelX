@@ -216,7 +216,7 @@ constexpr std::array<const char*, Config::kGunRoleCount> kGunRoleNames = {
 constexpr std::array<const char*, Config::kPadRoleCount> kPadRoleNames = {
     "button1", "button2", "button3", "button4",
     "up", "down", "left", "right", "start", "coin", "gear_up", "gear_down",
-    "button5", "button6",
+    "button5", "button6", "service", "test",
 };
 
 constexpr std::array<const char*, 3> kLightgunModeNames = {"auto", "on", "off"};
