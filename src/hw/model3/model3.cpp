@@ -653,7 +653,11 @@ u8 Model3::read_inputs(unsigned reg)
                 --m_eeprom_busy;
                 data_out = false;
             }
-            return static_cast<u8>((m_inputs.in3 & 0xC0) | 0x1F | (data_out ? 0x20 : 0));
+            // Bits 6/7 are Service and Test; some sets read them here, not in0.
+            u8 b = m_inputs.in3 & 0xC0;
+            if ((m_inputs.in0 & 0x08) == 0) b &= static_cast<u8>(~0x40);
+            if ((m_inputs.in0 & 0x04) == 0) b &= static_cast<u8>(~0x80);
+            return static_cast<u8>(b | 0x1F | (data_out ? 0x20 : 0));
         }
 
         case 0x08: return game_inputs_g2();
