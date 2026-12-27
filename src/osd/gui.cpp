@@ -727,7 +727,7 @@ void Gui::draw_pause_menu(Config& config)
     rows.push_back({tr("Save state"), ASave});
     rows.push_back({tr("Load state"), ALoad});
     rows.push_back({tr("Service"), AService});
-    rows.push_back({std::string(tr("Test")) + (m_op_test ? "  (on)" : ""), ATest});
+    rows.push_back({tr("Test"), ATest});
     rows.push_back({tr("Settings"), ASettings});
     rows.push_back({tr("Exit to game list"), AExit});
     const int n = static_cast<int>(rows.size());
@@ -754,12 +754,12 @@ void Gui::draw_pause_menu(Config& config)
                 m_pause_open            = false;
                 break;
             case AService: m_service_pulse = 8; m_pause_open = false; break;  // one service credit
-            case ATest:    m_op_test = !m_op_test; m_pause_open = false; break;
+            case ATest:    m_test_pulse = 8; m_pause_open = false; break;  // one test press
             case ASettings: m_visible = true; m_pause_open = false; break;
             case AExit:
                 m_pending_return_to_picker = true;
                 m_service_pulse            = 0;
-                m_op_test                  = false;
+                m_test_pulse               = 0;
                 m_pause_open               = false;
                 break;
         }
@@ -5745,7 +5745,7 @@ void Gui::enable_picker(std::vector<PickerEntry> entries, render::Backend* backe
     m_picker_scroll   = 0.0f;
     m_pause_open      = false;  // no pause menu or held operator carries to the list
     m_service_pulse   = 0;
-    m_op_test         = false;
+    m_test_pulse      = 0;
 
     // Return to the last-played game rather than the top of the list.
     if (!m_picker_last_launched.empty()) {

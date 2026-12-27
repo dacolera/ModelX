@@ -3341,9 +3341,9 @@ int main(int argc, char** argv)
             if (input.menu_button_pressed() || pad_shortcuts.menu) {
                 gui.open_ingame_menu();
             }
-            // Service (a momentary pulse) and Test (held) from the pause menu reach
+            // Service and Test, both momentary pulses from the pause menu, reach
             // the machine's operator port.
-            input.set_virtual_operator(gui.take_service_frame(), gui.operator_test());
+            input.set_virtual_operator(gui.take_service_frame(), gui.take_test_frame());
 
             // Opening the overlay pauses the game; the manual pause holds
             // independently. Audio and the pacer follow on each transition.

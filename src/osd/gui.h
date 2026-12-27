@@ -101,8 +101,8 @@ public:
     }
     [[nodiscard]] bool pause_menu_open() const { return m_pause_open; }
     /// Operator (cabinet) controls driven from the pause menu, fed to the machine
-    /// each frame. Service is momentary (one service credit per menu selection, a
-    /// short pulse); Test is a toggle (enter/leave the operator menu).
+    /// each frame. Both are momentary: one short pulse per menu selection, so a
+    /// test menu reads each as a button press (real Test and Service are not held).
     [[nodiscard]] bool take_service_frame()
     {
         if (m_service_pulse > 0) {
@@ -111,7 +111,14 @@ public:
         }
         return false;
     }
-    [[nodiscard]] bool operator_test() const { return m_op_test; }
+    [[nodiscard]] bool take_test_frame()
+    {
+        if (m_test_pulse > 0) {
+            --m_test_pulse;
+            return true;
+        }
+        return false;
+    }
 
     /// Where the Save button writes. Set to the path the config was loaded from
     /// so a saved file goes back to the same place (including a --config path).
@@ -712,7 +719,7 @@ private:
     bool                     m_pause_open  = false;  ///< the in-game pause menu is up
     int                      m_pause_sel   = 0;      ///< highlighted pause-menu row
     int                      m_service_pulse = 0;    ///< frames the Service input stays asserted (momentary)
-    bool                     m_op_test     = false;  ///< operator Test held (toggle, pause menu)
+    int                      m_test_pulse  = 0;      ///< frames the Test input stays asserted (momentary)
     float m_wheel_caption       = 0.0f;  ///< the caption's opacity
     int   m_wheel_caption_entry = -1;    ///< the entry the caption names
     bool                       m_pending_return_to_picker = false;
