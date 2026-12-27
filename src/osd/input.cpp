@@ -3524,8 +3524,14 @@ void Input::poll(hw::Inputs* inputs, const rom::GameSpec& game) const
         if (down) inputs->in1 &= static_cast<u8>(vr ? ~0x10 : ~0x20);
     }
 
-    if (m_virtual.service) inputs->in0 &= static_cast<u8>(~kService);
-    if (m_virtual.test)    inputs->in0 &= static_cast<u8>(~kTest);
+    if (m_virtual.service || pad_role_held(0, Config::PadRole::Service)
+        || pad_role_held(1, Config::PadRole::Service)) {
+        inputs->in0 &= static_cast<u8>(~kService);
+    }
+    if (m_virtual.test || pad_role_held(0, Config::PadRole::Test)
+        || pad_role_held(1, Config::PadRole::Test)) {
+        inputs->in0 &= static_cast<u8>(~kTest);
+    }
 
     // What the game reads, for --log-level debug.
     for (usize channel = 0; channel < inputs->analog.size(); ++channel) {

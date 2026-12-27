@@ -426,6 +426,7 @@ struct Config {
         Button1, Button2, Button3, Button4, Up, Down, Left, Right,
         Start, Coin, GearUp, GearDown,
         Button5, Button6,  ///< six-button panels (NAOMI); after the rest so saved layouts keep their order
+        Service, Test,  ///< operator panel, unbound by default; after the rest so saved layouts keep their order
         kCount
     };
     static constexpr u32 kPadRoleCount = static_cast<u32>(PadRole::kCount);
@@ -454,9 +455,9 @@ struct Config {
         /// East 1, West 2, North 3, Back 4, Start 6, LeftShoulder 9,
         /// RightShoulder 10, DpadUp 11, DpadDown 12, DpadLeft 13, DpadRight 14.
         std::array<std::array<s32, kPadRoleCount>, 2> buttons = {{
-            // B1  B2  B3  B4  Up  Dn  Lf  Rt  Start Coin GearUp GearDown B5  B6
-            {  0,  1,  2,  3, 11, 12, 13, 14,  6,   4,   10,    9,      9, 10 },
-            {  0,  1,  2,  3, 11, 12, 13, 14,  6,   4,   10,    9,      9, 10 },
+            // B1  B2  B3  B4  Up  Dn  Lf  Rt  Start Coin GearUp GearDown B5  B6  Svc Test
+            {  0,  1,  2,  3, 11, 12, 13, 14,  6,   4,   10,    9,      9, 10, -1, -1 },
+            {  0,  1,  2,  3, 11, 12, 13, 14,  6,   4,   10,    9,      9, 10, -1, -1 },
         }};
 
         /// The SDL_GamepadAxis bound to each analogue role, per player, and
