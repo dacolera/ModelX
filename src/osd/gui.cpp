@@ -717,7 +717,7 @@ void Gui::draw_pause_menu(Config& config)
     const float          cx  = o.x + sz.x * 0.5f;
     ImFont*              font = ImGui::GetFont();
 
-    enum Action { AResume, ASave, ALoad, AService, ATest, ASettings, AExit };
+    enum Action { AResume, ASave, ALoad, AService, ATest, AServiceTest, ASettings, AExit };
     struct Row {
         std::string label;
         Action      action;
@@ -728,6 +728,7 @@ void Gui::draw_pause_menu(Config& config)
     rows.push_back({tr("Load state"), ALoad});
     rows.push_back({tr("Service"), AService});
     rows.push_back({tr("Test"), ATest});
+    rows.push_back({std::string(tr("Service")) + " + " + tr("Test"), AServiceTest});
     rows.push_back({tr("Settings"), ASettings});
     rows.push_back({tr("Exit to game list"), AExit});
     const int n = static_cast<int>(rows.size());
@@ -755,6 +756,7 @@ void Gui::draw_pause_menu(Config& config)
                 break;
             case AService: m_service_pulse = 8; m_pause_open = false; break;  // one service credit
             case ATest:    m_test_pulse = 8; m_pause_open = false; break;  // one test press
+            case AServiceTest: m_service_pulse = 8; m_test_pulse = 8; m_pause_open = false; break;  // both at once (the chord)
             case ASettings: m_visible = true; m_pause_open = false; break;
             case AExit:
                 m_pending_return_to_picker = true;
