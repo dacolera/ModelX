@@ -607,8 +607,8 @@ void Gui::end_frame()
 namespace {
 
 /// The pages, in tab order.
-enum Page : int { kPageDisplay, kPageAudio, kPageInput, kPagePaths, kPageLink, kPageStates,
-                  kPageHotkeys, kPageSystem, kPageAbout, kPageCount };
+enum Page : int { kPageSystem, kPageDisplay, kPageAudio, kPagePaths, kPageStates,
+                  kPageInput, kPageHotkeys, kPageCount };
 
 /// The ini's whole path for the foot and the Paths page.
 std::string config_path_shown(const std::string& configured)
@@ -851,10 +851,11 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
     list->AddRectFilled(a, b, p.backdrop, round);
     list->AddRect(a, b, p.edge, round, 0, kit.stroke());
 
-    // A packaged build trims the settings to what makes sense on fixed hardware
-    // with bundled games: Display, Audio, Input. The rest (paths, link, states,
-    // hotkeys, system, about) are hidden, so only the first pages are reachable.
-    const int npages = m_roms_fixed ? (kPageInput + 1) : kPageCount;
+    // A packaged build with bundled games hides the Hotkeys page: there are no
+    // keyboard shortcuts to rebind on fixed hardware. The pages that stay adapt
+    // on their own (Paths shows a "bundled games" note, Display locks the
+    // picture), so showing them is harmless.
+    const int npages = m_roms_fixed ? static_cast<int>(kPageHotkeys) : kPageCount;
     if (m_page >= npages) m_page = 0;
 
 #if !defined(__ANDROID__)
@@ -879,7 +880,7 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
         m_nav.target_next = -1;
 #if !defined(__ANDROID__)
         // Row 0 is the column of categories: there Up and Down change the
-        // category, and Right enters the page.
+        // category. Only Cross opens a page, so Right is owned but idle here.
         if (known && row == 0 && !m_popup_open) {
             for (const ImGuiKey key : {ImGuiKey_UpArrow, ImGuiKey_DownArrow, ImGuiKey_GamepadDpadUp,
                                        ImGuiKey_GamepadDpadDown, ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight}) {
@@ -894,9 +895,6 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
             if (pressed(ImGuiKey_UpArrow, ImGuiKey_GamepadDpadUp)) m_page = std::max(m_page - 1, 0);
             if (m_page != before) {
                 m_nav.target_row = 0;
-            } else if (pressed(ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight) && rows > 1) {
-                // Next frame, so the same press does not also change the row.
-                m_nav.target_next = 1;
             }
         } else
 #endif
@@ -982,8 +980,6 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
         default:
             page_paths(kit, config);
             page_system(kit, config);
-            page_link(kit, config);
-            page_about(kit);
             break;
     }
     ImGui::Dummy(ImVec2(0.0f, kit.px(12.0f)));
@@ -996,15 +992,13 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
     // -- Control Room: categories at the left, the page on a panel ----------
     // (after the settings design of BlackBearReloaded's ps5-homebrew-ui)
     const std::array<ui::Kit::Tab, kPageCount> tabs = {{
+        {tr("System"), ui::Kit::Icon::Gear},
         {tr("Display"), ui::Kit::Icon::Display},
         {tr("Audio"), ui::Kit::Icon::Audio},
-        {tr("Input"), ui::Kit::Icon::Input},
         {tr("Paths"), ui::Kit::Icon::Folder},
-        {tr("Link"), ui::Kit::Icon::Link},
         {tr("States"), ui::Kit::Icon::Disk},
+        {tr("Input"), ui::Kit::Icon::Input},
         {tr("Hotkeys"), ui::Kit::Icon::Keyboard},
-        {tr("System"), ui::Kit::Icon::Gear},
-        {tr("About"), ui::Kit::Icon::Info},
     }};
     kit.set_cards(true);
     ImFont*     font     = ImGui::GetFont();
@@ -1054,8 +1048,8 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
         }
 
         // The categories, one navigation row: the current one takes focus,
-        // Up and Down change it (see the top of draw_menu), Right or Cross
-        // enters the page.
+        // Up and Down change it (see the top of draw_menu); Cross opens the
+        // page.
         const float item_h = kit.px(40.0f);
         const float item_w = side_w - pad - kit.px(14.0f);
         ImGui::SetCursorScreenPos(ImVec2(x, y));
@@ -1146,15 +1140,14 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
     ImGui::PopStyleVar();
     if (m_page != kPageAudio) m_device_channels = -1;  // ask the device again on the next visit
     switch (m_page) {
+        case kPageSystem:  page_system(kit, config); break;
         case kPageDisplay: page_display(kit, config, gpu_names); break;
         case kPageAudio:   page_audio(kit, config); break;
-        case kPageInput:   page_input(kit, config, input); break;
-        case kPageHotkeys: page_hotkeys(kit, config); break;
-        case kPageLink:    page_link(kit, config); break;
         case kPagePaths:   page_paths(kit, config); break;
         case kPageStates:  page_states(kit, config); break;
-        case kPageSystem:  page_system(kit, config); break;
-        default:           page_about(kit); break;
+        case kPageInput:   page_input(kit, config, input); break;
+        case kPageHotkeys: page_hotkeys(kit, config); break;
+        default:           page_display(kit, config, gpu_names); break;
     }
     ImGui::Dummy(ImVec2(0.0f, kit.px(12.0f)));
     ImGui::EndChild();
@@ -1711,101 +1704,6 @@ void Gui::page_hotkeys(ui::Kit& kit, Config& config)
 }
 
 // ---------------------------------------------------------------------------
-// Link: cabinets over the network, and the cabinet outputs
-// ---------------------------------------------------------------------------
-
-void Gui::page_link(ui::Kit& kit, Config& config)
-{
-    kit.begin_group(tr("Cabinet link"));
-    kit.tip(tr("Race linked with other machines on the same LAN running the same title (Sega Rally, "
-               "Daytona, Super GT 24h, Indy 500, ...). Off keeps this cabinet standalone."));
-    kit.toggle(tr("Link cabinets over the network"), tr("Takes effect at the next game launch."), config.link_enabled);
-    kit.paragraph(nullptr, tr("The comms board is a ring: each cabinet listens on its own address and sends to "
-                              "the next. For two machines, point each at the other. The master/slave role is "
-                              "chosen in the game's own test menu, not here."));
-    kit.end_group();
-
-    const ui::Kit::Opts off{.disabled = !config.link_enabled};
-    kit.begin_group(tr("This cabinet"));
-    {
-        bool detect = false;
-        kit.tip(tr("This machine's address on the cabinet LAN. Blank listens on every interface. Detect "
-                   "fills it from the primary network adapter."));
-        kit.field(tr("Local IP"), nullptr, config.link_local_ip, tr("every interface"), tr("Detect"), &detect, off);
-        if (detect) {
-            if (auto iface = net::primary_interface()) {
-                config.link_local_ip    = iface->ipv4;
-                config.link_subnet_mask = iface->subnet_mask;
-            }
-        }
-        kit.field(tr("Subnet mask"), nullptr, config.link_subnet_mask, nullptr, nullptr, nullptr, off);
-        int port = static_cast<int>(config.link_port);
-        if (kit.number(tr("Listen port"), nullptr, port, 1, 65535, 1, off)) config.link_port = static_cast<u32>(port);
-        int cabinet = static_cast<int>(config.link_cabinet_index);
-        kit.tip(tr("Where this cabinet sits in the ring, from 0. For your own bookkeeping; the game "
-                   "negotiates the real link id from the ring."));
-        if (kit.number(tr("Cabinet number"), nullptr, cabinet, 0, 7, 1, off)) {
-            config.link_cabinet_index = static_cast<u32>(cabinet);
-        }
-        int delay = static_cast<int>(config.link_delay);
-        kit.tip(tr("Model 3 only. How many frames late the other cabinets' data is read. Raise it if a race "
-                   "over Wi-Fi stutters; lower it on a wired LAN. Each frame shows the other cars 1/60 s later."));
-        if (kit.number(tr("Link delay"), tr("In frames; Model 3."), delay, 1, 30, 1, off)) {
-            config.link_delay = static_cast<u32>(delay);
-        }
-    }
-    kit.end_group();
-
-    kit.begin_group(tr("Next cabinet in the ring"));
-    kit.tip(tr("The cabinet this one sends to. For two machines, the other machine's IP. Blank means this "
-               "cabinet does not forward (the tail of a chain)."));
-    kit.field(tr("Next IP"), nullptr, config.link_next_ip, tr("none"), nullptr, nullptr, off);
-    {
-        int port = static_cast<int>(config.link_next_port);
-        if (kit.number(tr("Next port"), nullptr, port, 1, 65535, 1, off)) config.link_next_port = static_cast<u32>(port);
-    }
-    kit.end_group();
-
-    kit.begin_group(tr("Status"));
-    if (!m_link_status.active) {
-        kit.status(config.link_enabled ? tr("Link configured; starts at the next game launch.")
-                                       : tr("Standalone (no cabinet link)."),
-                   kit.palette().faint);
-    } else if (!m_link_status.enabled) {
-        kit.status(tr("Waiting for the game to switch the link board on..."), kit.palette().warn);
-    } else if (m_link_status.alive) {
-        kit.status(trf("Linked: cabinet %u of %u.", m_link_status.node, m_link_status.count).c_str(),
-                   kit.palette().good);
-    } else {
-        kit.status(tr("Establishing the ring..."), kit.palette().warn);
-    }
-    for (const net::Interface& iface : net::interfaces()) {
-        if (iface.loopback) continue;
-        const std::string value = iface.ipv4 + " / " + iface.subnet_mask;
-        ui::Kit::Opts     opts;
-        opts.id = iface.name.c_str();
-        kit.info(iface.name.c_str(), nullptr, value.c_str(), 0, opts);
-    }
-    kit.end_group();
-
-    kit.begin_group(tr("Cabinet outputs"));
-    kit.tip(tr("Send lamps, gun recoil and drive-board output to MAMEHooker, Hook Of The Reaper and "
-               "similar tools, using MAME's network output protocol."));
-    kit.toggle(tr("Network outputs"), tr("Lamps and drive-board bytes, as MAME sends them."), config.outputs_network);
-    {
-        int port = static_cast<int>(config.outputs_network_port);
-        if (kit.number(tr("Port"), tr("MAME uses 8000."), port, 1, 65535, 1, {.disabled = !config.outputs_network})) {
-            config.outputs_network_port = static_cast<u32>(port);
-        }
-    }
-#ifdef _WIN32
-    kit.tip(tr("The same outputs over MAME's Windows message protocol, for tools that hook MAME that way."));
-    kit.toggle(tr("Windows outputs"), nullptr, config.outputs_windows);
-#endif
-    kit.end_group();
-}
-
-// ---------------------------------------------------------------------------
 // Paths
 // ---------------------------------------------------------------------------
 
@@ -2339,77 +2237,6 @@ void Gui::drive_group(ui::Kit& kit, Config& config)
         }
     }
     kit.end_group();
-}
-
-// ---------------------------------------------------------------------------
-// About
-// ---------------------------------------------------------------------------
-
-void Gui::page_about(ui::Kit& kit)
-{
-    ImDrawList* list = ImGui::GetWindowDrawList();
-    ImGui::Dummy(ImVec2(0.0f, kit.px(18.0f)));
-    {
-        // The name, large, in the accent; the strap line under it.
-        const ImVec2 at   = ImGui::GetCursorScreenPos();
-        const float  big  = ImGui::GetFontSize() * 2.0f;
-        list->AddText(ImGui::GetFont(), big, at, kit.palette().accent, SM2_BRAND);
-        list->AddText(ImVec2(at.x + kit.px(2.0f), at.y + big + kit.px(4.0f)), kit.palette().muted,
-                      tr("A Sega Model 1, 2 & 3 arcade emulator"));
-        ImGui::Dummy(ImVec2(0.0f, big + ImGui::GetFontSize() + kit.px(8.0f)));
-    }
-    kit.begin_group(SM2_BRAND);
-    kit.info(tr("Version"), nullptr,
-             m_updater != nullptr && m_updater->supported() ? Updater::running_build() : SM2_VERSION);
-    kit.info(tr("Copyright"), nullptr, "2025+ Daniel Martin (dmanlfc)");
-    {
-        // The engine's licence asks a modified version to say here that it is
-        // one, and what it is based on, with this link. Written out, not
-        // through tr(), which would put this build's name in the engine's place.
-        const char*  link = "github.com/Keisho-Emu/Keisho";
-        const ImVec2 at   = kit.custom(tr("Modified version of"), nullptr, ImGui::CalcTextSize(link).x, ImGui::GetFontSize());
-        ImGui::SetCursorScreenPos(at);
-        ImGui::TextLinkOpenURL(link, "https://github.com/Keisho-Emu/Keisho");
-    }
-    kit.info(tr("Licence"), nullptr, tr("GPL-3.0-or-later with additional terms; see LICENSE and NOTICE."));
-    kit.end_group();
-
-    kit.begin_group(tr("Support development"));
-    {
-        const ImVec2 at = kit.custom("PayPal", nullptr, ImGui::CalcTextSize("paypal.me/dmanlfc").x, ImGui::GetFontSize());
-        ImGui::SetCursorScreenPos(at);
-        ImGui::TextLinkOpenURL("paypal.me/dmanlfc", "https://www.paypal.com/paypalme/dmanlfc");
-    }
-    {
-        const ImVec2 at = kit.custom("Ko-fi", nullptr, ImGui::CalcTextSize("ko-fi.com/dmanlfc").x, ImGui::GetFontSize());
-        ImGui::SetCursorScreenPos(at);
-        ImGui::TextLinkOpenURL("ko-fi.com/dmanlfc", "https://ko-fi.com/dmanlfc");
-    }
-    kit.end_group();
-
-    kit.begin_group(tr("With thanks to"));
-    kit.paragraph(nullptr, tr("Keisho exists because of open source shared with the community."));
-    kit.info("MAME", nullptr, tr("Sega Model 1, 2 and 3 emulation guidance"));
-    kit.info("Supermodel", nullptr, tr("Model 3 reference (Bart Trzynadlowski and the Supermodel team)"));
-    kit.info("Musashi", nullptr, tr("Motorola 68000 CPU core (Karl Stenerud)"));
-    kit.info("ymfm", nullptr, tr("Yamaha FM sound cores (Aaron Giles)"));
-    kit.info("SDL", nullptr, tr("windowing, input and audio"));
-    kit.info("Dear ImGui", nullptr, tr("this user interface (Omar Cornut)"));
-    kit.info("pugixml", nullptr, tr("games.xml parsing"));
-    kit.info("miniz", nullptr, tr("ZIP archive decompression"));
-    kit.info("LZMA SDK", nullptr, tr("7-Zip archive decompression (Igor Pavlov)"));
-    kit.info("VulkanMemoryAllocator", nullptr, tr("GPU memory (AMD / GPUOpen)"));
-    kit.info("shaderc / glslang", nullptr, tr("shader compilation"));
-    kit.info("stb_image", nullptr, tr("image decoding (Sean Barrett)"));
-    kit.info(tr("Gamepad picture"), nullptr, tr("Xelu's Free Controller Prompts (Nicolae Berbece), CC0"));
-    kit.info("Noto Sans", nullptr, tr("the menu's font (The Noto Project Authors), OFL 1.1"));
-    kit.info("libcurl", nullptr, tr("artwork fetching (optional)"));
-    kit.info("TweetNaCl", nullptr, "release signatures (D. J. Bernstein, T. Lange, P. Schwabe et al.)");
-    kit.info("HarfBuzz", nullptr, tr("text shaping for translations"));
-    kit.info("SheenBidi", nullptr, tr("right-to-left text layout (Muhammad Tayyab Akram)"));
-    kit.info("ArcadeDB", nullptr, tr("game artwork and descriptions (adb.arcadeitalia.net, by Motoschifo)"));
-    kit.end_group();
-
 }
 
 // ---------------------------------------------------------------------------
