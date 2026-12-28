@@ -702,6 +702,13 @@ void Gui::escape()
     if (capturing_input()) {
         cancel_captures();
     } else if (!m_popup_open) {
+#if !defined(__ANDROID__)
+        // Inside a page, step back to the category column first, like Circle.
+        if (m_nav.focused_row > 0) {
+            m_nav.target_next = 0;
+            return;
+        }
+#endif
         m_visible = false;
     }
 }
@@ -897,7 +904,13 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
             }
             if (ImGui::IsKeyPressed(ImGuiKey_UpArrow, ImGuiInputFlags_Repeat, window_id)
                 || ImGui::IsKeyPressed(ImGuiKey_GamepadDpadUp, ImGuiInputFlags_Repeat, window_id)) {
+#if defined(__ANDROID__)
                 target = known ? std::max(row - 1, 0) : 0;
+#else
+                // Row 0 is the category column; Up stays in the page so the
+                // arrows never jump back to the list. Circle or Escape go there.
+                target = known ? std::max(row - 1, 1) : std::min(1, rows - 1);
+#endif
             }
             if (target != row && target >= 0) {
                 m_nav.target_row = target;
@@ -1202,11 +1215,17 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
     m_nav.free_rows   = m_nav.rows;
     m_nav.focused_row = m_nav.focused_now;
 
-    // B on a pad goes back to the game, as Escape does; not while a button is
-    // being bound, where B is a button like any other.
+    // B on a pad steps back: from inside a page to the category column, and
+    // from the column out to the game, the way Escape does. Not while a button
+    // is being bound, where B is a button like any other.
     if (!m_popup_open && !capturing_input() && m_folder_closed_frame != ImGui::GetFrameCount()
         && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, ImGuiInputFlags_None, ImGuiKeyOwner_Any)) {
-        m_visible = false;
+#if !defined(__ANDROID__)
+        if (m_nav.focused_row > 0) {
+            m_nav.target_next = 0;  // back to the category column first
+        } else
+#endif
+            m_visible = false;
     }
 }
 
