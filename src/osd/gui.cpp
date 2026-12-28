@@ -857,6 +857,14 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
     const int npages = m_roms_fixed ? (kPageInput + 1) : kPageCount;
     if (m_page >= npages) m_page = 0;
 
+#if !defined(__ANDROID__)
+    // Where focus sat at the end of the last frame, before ImGui may move it
+    // this frame: positive means inside a page, 0 the category column. Read
+    // here because Circle, which ImGui also treats as cancel, can clear the
+    // focused row before the step-back handler at the foot gets to look at it.
+    const int entry_focus_row = m_nav.focused_row;
+#endif
+
     // Up and Down walk the rows in the order they are drawn, unless focus is
     // in a free row (the gamepad picture) or a list is open: there ImGui's
     // own movement applies. With nothing of ours focused, Down goes to the
@@ -1022,6 +1030,9 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
     const float pad      = kit.px(24.0f);
     const float foot_h   = kit.px(46.0f);
     const float foot_top = b.y - foot_h;
+    // Two levels: the category column, then the page. The one with focus is the
+    // active one, and the drawing below leans on this to make the step clear.
+    const bool  in_page  = entry_focus_row > 0;
 
     // -- the left column -----------------------------------------------------
     {
@@ -1089,6 +1100,14 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
                      std::max(kit.stroke(), kit.px(1.3f)));
             side_list->AddText(ImVec2(ia.x + kit.px(50.0f), ia.y + (item_h - fs) * 0.5f), on ? p.text : p.muted,
                                tabs[static_cast<size_t>(i)].label);
+            if (on && in_page) {
+                // A caret into the panel: focus has stepped down into this page.
+                const float ty = (ia.y + ib.y) * 0.5f;
+                const float tx = ib.x - kit.px(15.0f);
+                const float ts = kit.px(5.0f);
+                side_list->AddTriangleFilled(ImVec2(tx, ty - ts), ImVec2(tx + ts * 0.9f, ty),
+                                             ImVec2(tx, ty + ts), p.accent);
+            }
         }
         ImGui::EndChild();
 
@@ -1108,8 +1127,10 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
     // -- the panel with the page ---------------------------------------------
     const ImVec2 pa(a.x + side_w, a.y + kit.px(22.0f));
     const ImVec2 pb(b.x - kit.px(22.0f), foot_top - kit.px(4.0f));
-    list->AddRectFilled(pa, pb, ui::mix(p.backdrop, p.panel, 0.55f), kit.px(18.0f));
-    list->AddRect(pa, pb, ui::with_alpha(p.edge, 0.7f), kit.px(18.0f), 0, kit.stroke());
+    list->AddRectFilled(pa, pb, ui::mix(p.backdrop, p.panel, in_page ? 0.70f : 0.50f), kit.px(18.0f));
+    // The active level takes the accent border: the page when focus is inside it.
+    list->AddRect(pa, pb, in_page ? ui::with_alpha(p.accent, 0.85f) : ui::with_alpha(p.edge, 0.7f),
+                  kit.px(18.0f), 0, in_page ? std::max(kit.stroke(), kit.px(2.2f)) : kit.stroke());
     const float ppad   = kit.px(26.0f);
     const float help_h = kit.px(34.0f);
     list->AddText(font, fs * 1.55f, ImVec2(pa.x + ppad, pa.y + kit.px(20.0f)), p.text,
@@ -1221,7 +1242,7 @@ void Gui::draw_menu(Config& config, const std::vector<std::string>& gpu_names, I
     if (!m_popup_open && !capturing_input() && m_folder_closed_frame != ImGui::GetFrameCount()
         && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, ImGuiInputFlags_None, ImGuiKeyOwner_Any)) {
 #if !defined(__ANDROID__)
-        if (m_nav.focused_row > 0) {
+        if (entry_focus_row > 0) {
             m_nav.target_next = 0;  // back to the category column first
         } else
 #endif
