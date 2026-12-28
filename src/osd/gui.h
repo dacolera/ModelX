@@ -383,12 +383,10 @@ private:
     void page_audio(ui::Kit& kit, Config& config);
     void page_input(ui::Kit& kit, Config& config, class Input* input);
     void page_hotkeys(ui::Kit& kit, Config& config);
-    void page_link(ui::Kit& kit, Config& config);
     void page_paths(ui::Kit& kit, Config& config);
     void page_states(ui::Kit& kit, const Config& config);
     void page_system(ui::Kit& kit, Config& config);
     void drive_group(ui::Kit& kit, Config& config);
-    void page_about(ui::Kit& kit);
     void page_gamepad(ui::Kit& kit, Config& config, class Input* input);
     void page_wheel(ui::Kit& kit, Config& config, class Input* input);
     void page_lightgun(ui::Kit& kit, Config& config, class Input* input);
