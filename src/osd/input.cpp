@@ -1875,34 +1875,25 @@ void Input::update_pad_rumble(const rom::GameSpec& game)
         }
     }
 
-    if (active && m_board_force.active) {
-        // The board's constant force is a sustained directional push. A pad
-        // cannot push, and turning its magnitude into vibration left the rumble
-        // droning for the whole race and well after it ended. Buzz on the
-        // board's own vibration and on sudden force changes (bumps, wall hits,
-        // direction flips) instead, never on how hard the force is held.
-        constexpr float kBumpGain = 4.0f;
-        const float     change    = std::abs(m_board_force.constant - m_prev_board_constant) * kBumpGain;
-        const float     felt      = std::min(std::max(m_board_force.vibrate, change), 1.0f);
-        if (felt > 0.03f) impact = std::max(impact, static_cast<int>(felt * static_cast<float>(ceiling)));
+    if (active && m_board_force.active && m_board_force.vibrate > 0.03f) {
+        impact = std::max(impact, static_cast<int>(m_board_force.vibrate * static_cast<float>(ceiling)));
     }
-    m_prev_board_constant = m_board_force.constant;
 
-    // Terrain: a game that streams a held torque every frame (Sega Rally) carries
-    // the road in how that torque shifts, not in its held level. Buzz on how fast
-    // it changes, so bumps, kerbs and slides are felt while a steady drift stays
-    // silent (the drone this used to be). Kept separate from the non-held jolts.
+    // Terrain: buzz on how the held torque shifts, not its level, so a steady hold is silent.
     {
-        const int sign   = command.effect == DriveCommand::Effect::PushLeft  ? -1
-                         : command.effect == DriveCommand::Effect::PushRight ?  1 : 0;
-        const int torque = (active && command.held && command.is_push()) ? sign * command.strength
-                                                                         : m_prev_rally_torque;
-        const int delta  = std::abs(torque - m_prev_rally_torque);
-        m_prev_rally_torque = torque;
-        if (active && command.held && delta > 16) {
-            // A torque change of kTerrainFull (of kDriveFull) gives a full buzz.
-            constexpr int kTerrainFull = 384;
-            const int terrain = std::min(delta * ceiling / kTerrainFull, ceiling);
+        const int sign = command.effect == DriveCommand::Effect::PushLeft  ? -1
+                       : command.effect == DriveCommand::Effect::PushRight ?  1 : 0;
+        float held = m_prev_held_torque;
+        if (active && m_board_force.active) {
+            held = m_board_force.constant;
+        } else if (active && command.held && command.is_push()) {
+            held = static_cast<float>(sign * command.strength) / kDriveFull;
+        }
+        const float change = std::abs(held - m_prev_held_torque);
+        m_prev_held_torque = held;
+        if (active && change > 0.015f) {
+            constexpr float kTerrainFull = 0.375f;
+            const int terrain = std::min(static_cast<int>(change / kTerrainFull * static_cast<float>(ceiling)), ceiling);
             impact = std::max(impact, terrain);
         }
     }
