@@ -83,8 +83,6 @@ extern PFNGLBINDBUFFERPROC              BindBuffer;
 extern PFNGLBINDBUFFERBASEPROC          BindBufferBase;
 extern PFNGLBUFFERDATAPROC              BufferData;
 extern PFNGLBUFFERSUBDATAPROC           BufferSubData;
-extern PFNGLMAPBUFFERRANGEPROC          MapBufferRange;
-extern PFNGLUNMAPBUFFERPROC             UnmapBuffer;
 extern PFNGLGENVERTEXARRAYSPROC         GenVertexArrays;
 extern PFNGLDELETEVERTEXARRAYSPROC      DeleteVertexArrays;
 extern PFNGLBINDVERTEXARRAYPROC         BindVertexArray;
@@ -137,6 +135,7 @@ extern PFNGLUNIFORMBLOCKBINDINGPROC     UniformBlockBinding;
 extern PFNGLGETUNIFORMBLOCKINDEXPROC    GetUniformBlockIndex;
 extern PFNGLDISPATCHCOMPUTEPROC         DispatchCompute;  ///< optional, as BindImageTexture
 extern PFNGLMEMORYBARRIERPROC           MemoryBarrier;    ///< optional, as BindImageTexture
+extern PFNGLINVALIDATEFRAMEBUFFERPROC   InvalidateFramebuffer;  ///< null where unsupported
 extern SM2_PFNGLDRAWARRAYSPROC          DrawArrays;
 extern SM2_PFNGLENABLEPROC              Enable;
 extern SM2_PFNGLDISABLEPROC             Disable;
@@ -172,11 +171,6 @@ extern PFNGLTEXIMAGE3DPROC              TexImage3D;
 extern PFNGLTEXBUFFERPROC               TexBuffer;
 extern PFNGLGETUNIFORMLOCATIONPROC      GetUniformLocation;
 extern PFNGLUNIFORM1IPROC               Uniform1i;
-
-/// Resolved by resolve_buffer_storage(), not load_gl_functions(). Null when
-/// the extension is absent; create_persistent_buffer() falls back to
-/// BufferSubData.
-extern PFNGLBUFFERSTORAGEPROC           BufferStorage;
 // clang-format on
 
 /// Resolve every GL function pointer this renderer calls, via `get_proc`
@@ -187,10 +181,6 @@ extern PFNGLBUFFERSTORAGEPROC           BufferStorage;
 
 /// True once load_gl_functions() has succeeded.
 [[nodiscard]] bool gl_functions_loaded();
-
-/// Resolves BufferStorage separately, since GLES only has glBufferStorageEXT.
-/// Call once, after load_gl_functions(). A null result is not an error.
-void resolve_buffer_storage(SDL_FunctionPointer (*get_proc)(const char*), bool is_es);
 
 /// Resolves the entry points not every supported context has: compute and
 /// image store (`compute`: GL 4.3 / GLES 3.1) and immutable texture storage
@@ -243,21 +233,18 @@ void set_version_directive(const char* directive);
 /// As compile_program(), for a single compute shader.
 [[nodiscard]] u32 compile_compute_program(const char* compute_source);
 
-/// A GL buffer, persistently mapped where GL_ARB_buffer_storage allows, else
-/// updated through BufferSubData.
-struct PersistentBuffer {
+/// A GL buffer given new storage on every write.
+struct StreamBuffer {
     u32   handle = 0;
-    void* mapped = nullptr;  ///< null if this buffer is not persistently mapped.
     usize size   = 0;
     u32   target = 0;  ///< GL_SHADER_STORAGE_BUFFER, GL_ARRAY_BUFFER, ...
 
-    /// Write the whole buffer. Uses the mapped pointer directly when one
-    /// exists; otherwise a single BufferSubData covering the whole range.
+    /// Replace the contents. The buffer is then only `bytes` long.
     void write(const void* data, usize bytes) const;
 };
 
-[[nodiscard]] PersistentBuffer create_persistent_buffer(usize bytes, u32 target);
-void                           destroy_persistent_buffer(PersistentBuffer* buffer);
+[[nodiscard]] StreamBuffer create_stream_buffer(usize bytes, u32 target);
+void                       destroy_stream_buffer(StreamBuffer* buffer);
 
 /// GL_RGBA8UI, GL_TEXTURE_2D_ARRAY, immutable storage: the decoded texture
 /// sheets' format, matching Poly3DPass::kDecodedWidth/kDecodedHeight exactly.

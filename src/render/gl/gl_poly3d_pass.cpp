@@ -91,11 +91,11 @@ void Poly3DPass::shutdown()
         DeleteTextures(3, m_buffer_textures);
         std::fill(std::begin(m_buffer_textures), std::end(m_buffer_textures), 0U);
     }
-    destroy_persistent_buffer(&m_vertex_buffer);
-    destroy_persistent_buffer(&m_polygon_buffer);
-    destroy_persistent_buffer(&m_geometry_buffer);
-    destroy_persistent_buffer(&m_sheets_buffer);
-    destroy_persistent_buffer(&m_luma_buffer);
+    destroy_stream_buffer(&m_vertex_buffer);
+    destroy_stream_buffer(&m_polygon_buffer);
+    destroy_stream_buffer(&m_geometry_buffer);
+    destroy_stream_buffer(&m_sheets_buffer);
+    destroy_stream_buffer(&m_luma_buffer);
 }
 
 bool Poly3DPass::create_programs()
@@ -147,20 +147,20 @@ bool Poly3DPass::create_programs()
 bool Poly3DPass::create_buffers()
 {
     m_vertex_buffer =
-        create_persistent_buffer(static_cast<usize>(render::kMaxVertices) * sizeof(render::Vertex),
-                                 GL_ARRAY_BUFFER);
+        create_stream_buffer(static_cast<usize>(render::kMaxVertices) * sizeof(render::Vertex),
+                             GL_ARRAY_BUFFER);
     const bool gl41   = is_gl41();
     const u32  target = gl41 ? GL_TEXTURE_BUFFER : GL_SHADER_STORAGE_BUFFER;
-    m_polygon_buffer = create_persistent_buffer(
+    m_polygon_buffer = create_stream_buffer(
         static_cast<usize>(render::kMaxPolygons) * sizeof(render::PolyParams), target);
-    m_geometry_buffer = create_persistent_buffer(
+    m_geometry_buffer = create_stream_buffer(
         static_cast<usize>(render::kMaxPolygons) * sizeof(render::PolyGeom), target);
     if (!gl41) {
         m_sheets_buffer =
-            create_persistent_buffer(static_cast<usize>(kSheetWords) * 2 * sizeof(u32),
-                                     GL_SHADER_STORAGE_BUFFER);
+            create_stream_buffer(static_cast<usize>(kSheetWords) * 2 * sizeof(u32),
+                                 GL_SHADER_STORAGE_BUFFER);
     }
-    m_luma_buffer = create_persistent_buffer(kLumaBytes, target);
+    m_luma_buffer = create_stream_buffer(kLumaBytes, target);
 
     if (gl41) {
         s32 max_texels = 0;
@@ -367,7 +367,7 @@ void Poly3DPass::draw_polygons()
     push.render_scale    = m_render_scale;
     push.texture_quality = m_texture_quality;
     BindBuffer(GL_UNIFORM_BUFFER, m_polygon_push_ubo);
-    BufferSubData(GL_UNIFORM_BUFFER, 0, static_cast<GLsizeiptr>(sizeof(push)), &push);
+    BufferData(GL_UNIFORM_BUFFER, static_cast<GLsizeiptr>(sizeof(push)), &push, GL_STREAM_DRAW);
     BindBufferBase(GL_UNIFORM_BUFFER, 4, m_polygon_push_ubo);
 
     // The fill mask: polygons arrive nearest first, and a fragment draws only

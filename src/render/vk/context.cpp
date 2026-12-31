@@ -43,7 +43,6 @@ constexpr u32 kRequiredApiVersion = VK_API_VERSION_1_3;
         VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME,
         VK_KHR_SYNCHRONIZATION_2_EXTENSION_NAME,
         VK_EXT_SHADER_DEMOTE_TO_HELPER_INVOCATION_EXTENSION_NAME,
-        VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME,
     };
 }
 
@@ -63,22 +62,19 @@ constexpr u32 kRequiredApiVersion = VK_API_VERSION_1_3;
     return names;
 }
 
-/// The same four features through their extension structures.
+/// The same three features through their extension structures.
 struct ExtensionFeatures {
     VkPhysicalDeviceDynamicRenderingFeaturesKHR                 dynamic_rendering{};
     VkPhysicalDeviceSynchronization2FeaturesKHR                 synchronization2{};
     VkPhysicalDeviceShaderDemoteToHelperInvocationFeaturesEXT   demote{};
-    VkPhysicalDeviceExtendedDynamicStateFeaturesEXT             dynamic_state{};
 
-    /// Chain the four, ahead of `next`, and return the head.
+    /// Chain the three, ahead of `next`, and return the head.
     void* chain(void* next)
     {
         dynamic_rendering.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR;
         synchronization2.sType  = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR;
         demote.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DEMOTE_TO_HELPER_INVOCATION_FEATURES_EXT;
-        dynamic_state.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT;
-        dynamic_state.pNext     = next;
-        demote.pNext            = &dynamic_state;
+        demote.pNext            = next;
         synchronization2.pNext  = &demote;
         dynamic_rendering.pNext = &synchronization2;
         return &dynamic_rendering;
@@ -88,8 +84,7 @@ struct ExtensionFeatures {
     {
         return dynamic_rendering.dynamicRendering == VK_TRUE
             && synchronization2.synchronization2 == VK_TRUE
-            && demote.shaderDemoteToHelperInvocation == VK_TRUE
-            && dynamic_state.extendedDynamicState == VK_TRUE;
+            && demote.shaderDemoteToHelperInvocation == VK_TRUE;
     }
 };
 
@@ -554,8 +549,7 @@ bool Context::select_physical_device(const ContextConfig& config)
                          && features13.shaderDemoteToHelperInvocation == VK_TRUE
                    : extension_features.all();
         if (!features_ok) {
-            SM2_DEBUG("skipping '%s': no dynamic rendering, synchronization2, demote or "
-                      "extended dynamic state",
+            SM2_DEBUG("skipping '%s': no dynamic rendering, synchronization2 or demote",
                       properties.deviceName);
             continue;
         }
@@ -584,8 +578,8 @@ bool Context::select_physical_device(const ContextConfig& config)
 
     if (best == VK_NULL_HANDLE) {
         SM2_ERROR("no physical device met the requirements (Vulkan 1.3, or the "
-                  "extensions for dynamic rendering, synchronization2, demote and "
-                  "extended dynamic state, a graphics+present queue and swapchain "
+                  "extensions for dynamic rendering, synchronization2 and "
+                  "demote, a graphics+present queue and swapchain "
                   "support)");
         return false;
     }
@@ -604,6 +598,23 @@ bool Context::select_physical_device(const ContextConfig& config)
     m_present_family  = *best_families.present;
     vkGetPhysicalDeviceProperties(m_physical_device, &m_device_properties);
     m_api_version = std::min(m_device_properties.apiVersion, m_api_version);
+
+    {
+        constexpr u32 kQualcommVendorId = 0x5143;
+        VkPhysicalDeviceDriverProperties driver{};
+        driver.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES;
+        // The oldest Android loaders do not export it.
+        const auto get_properties2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(
+            vkGetInstanceProcAddr(m_instance, "vkGetPhysicalDeviceProperties2"));
+        if (m_api_version >= VK_API_VERSION_1_2 && get_properties2 != nullptr) {
+            VkPhysicalDeviceProperties2 properties{};
+            properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+            properties.pNext = &driver;
+            get_properties2(m_physical_device, &properties);
+        }
+        m_qualcomm_driver = m_device_properties.vendorID == kQualcommVendorId
+                         && driver.driverID != VK_DRIVER_ID_MESA_TURNIP;
+    }
 
     SM2_INFO("device '%s' (Vulkan %u.%u.%u, driver 0x%08x, queues gfx=%u present=%u)",
              m_device_properties.deviceName,
@@ -713,7 +724,6 @@ bool Context::create_device()
     extension_features.dynamic_rendering.dynamicRendering    = VK_TRUE;
     extension_features.synchronization2.synchronization2     = VK_TRUE;
     extension_features.demote.shaderDemoteToHelperInvocation = VK_TRUE;
-    extension_features.dynamic_state.extendedDynamicState    = VK_TRUE;
 
     VkPhysicalDeviceVulkan13Features features13{};
     features13.sType            = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
